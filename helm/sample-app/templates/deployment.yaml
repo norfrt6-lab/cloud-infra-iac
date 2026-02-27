@@ -34,11 +34,10 @@ spec:
           ports:
             - containerPort: {{ .Values.service.targetPort }}
               protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: {{ include "sample-app.fullname" . }}-config
           env:
-            {{- range $key, $value := .Values.env }}
-            - name: {{ $key }}
-              value: {{ $value | quote }}
-            {{- end }}
             {{- if .Values.externalSecret.enabled }}
             - name: DATABASE_URL
               valueFrom:
@@ -70,4 +69,5 @@ spec:
               path: {{ .Values.probes.startup.path }}
               port: {{ .Values.service.targetPort }}
             initialDelaySeconds: {{ .Values.probes.startup.initialDelaySeconds }}
+            periodSeconds: {{ .Values.probes.startup.periodSeconds }}
             failureThreshold: {{ .Values.probes.startup.failureThreshold }}

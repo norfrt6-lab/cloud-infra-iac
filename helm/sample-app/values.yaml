@@ -10,8 +10,9 @@ fullnameOverride: ""
 
 serviceAccount:
   create: true
-  annotations:
-    eks.amazonaws.com/role-arn: ""
+  annotations: {}
+  # Set in environment-specific values:
+  # eks.amazonaws.com/role-arn: "arn:aws:iam::123456789:role/sample-app-role"
   name: "sample-app"
 
 service:
@@ -88,4 +89,5 @@ probes:
   startup:
     path: /health
     initialDelaySeconds: 5
+    periodSeconds: 10
     failureThreshold: 10
