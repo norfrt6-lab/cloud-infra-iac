@@ -1,0 +1,41 @@
+name: Helm Lint
+
+on:
+  pull_request:
+    branches: [main, dev]
+    paths:
+      - "helm/**"
+
+jobs:
+  lint:
+    name: Helm Lint & Template
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: "v3.14.0"
+
+      - name: Lint sample-app chart
+        run: helm lint helm/sample-app/
+
+      - name: Template with dev values
+        run: |
+          helm template sample-app helm/sample-app/ \
+            -f helm/sample-app/values-dev.yaml \
+            --debug
+
+      - name: Template with staging values
+        run: |
+          helm template sample-app helm/sample-app/ \
+            -f helm/sample-app/values-staging.yaml \
+            --debug
+
+      - name: Template with prod values
+        run: |
+          helm template sample-app helm/sample-app/ \
+            -f helm/sample-app/values-prod.yaml \
+            --debug
