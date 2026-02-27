@@ -34,7 +34,7 @@ spec:
             severity: warning
           annotations:
             summary: "Deployment {{ $labels.deployment }} has replica mismatch"
-            description: "Deployment {{ $labels.deployment }} in {{ $labels.namespace }}: {{ $labels.deployment }} has {{ $value }} available vs {{ $labels.spec_replicas }} desired."
+            description: "Deployment {{ $labels.deployment }} in {{ $labels.namespace }} has {{ $value }} available replicas but expected more."
 
         - alert: IngressHighErrorRate
           expr: |
