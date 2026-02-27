@@ -1,0 +1,54 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: app-alerts
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: app.alerts
+      rules:
+        - alert: HighErrorRate
+          expr: |
+            sum(rate(http_requests_total{namespace="app",status=~"5.."}[5m]))
+            / sum(rate(http_requests_total{namespace="app"}[5m])) * 100 > 1
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Application error rate exceeds 1%"
+            description: "5xx error rate is {{ $value }}% over the last 5 minutes."
+
+        - alert: HighLatencyP99
+          expr: |
+            histogram_quantile(0.99,
+              sum(rate(http_request_duration_seconds_bucket{namespace="app"}[5m])) by (le)
+            ) > 0.5
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Application p99 latency exceeds 500ms"
+            description: "p99 latency is {{ $value }}s over the last 10 minutes."
+
+        - alert: HighLatencyP95
+          expr: |
+            histogram_quantile(0.95,
+              sum(rate(http_request_duration_seconds_bucket{namespace="app"}[5m])) by (le)
+            ) > 0.3
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Application p95 latency exceeds 300ms"
+            description: "p95 latency is {{ $value }}s over the last 10 minutes."
+
+        - alert: LowRequestRate
+          expr: sum(rate(http_requests_total{namespace="app"}[5m])) == 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Application is receiving no traffic"
+            description: "No requests have been received in the last 15 minutes."
