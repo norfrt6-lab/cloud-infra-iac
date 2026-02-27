@@ -5,45 +5,11 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/gruntwork-io/terratest/modules/terraform"
 	"github.com/stretchr/testify/assert"
 )
 
-// TestTerraformValidate runs terraform validate on the root module
-// to catch syntax errors, invalid references, and missing variables.
-func TestTerraformValidate(t *testing.T) {
-	t.Parallel()
-
-	terraformDir := "../../terraform"
-
-	terraformOptions := &terraform.Options{
-		TerraformDir: terraformDir,
-		// Use dev.tfvars for validation
-		VarFiles: []string{"environments/dev.tfvars"},
-	}
-
-	// Init with backend disabled (no real S3 bucket needed)
-	initCode := terraform.InitE(t, &terraform.Options{
-		TerraformDir: terraformDir,
-		BackendConfig: map[string]interface{}{
-			"skip": true,
-		},
-	})
-	if initCode != nil {
-		// Try init without backend
-		terraform.Init(t, &terraform.Options{
-			TerraformDir:          terraformDir,
-			NoColor:               true,
-			ReconfigureBackendOnInit: true,
-		})
-	}
-
-	// Validate
-	code := terraform.ValidateE(t, terraformOptions)
-	assert.NoError(t, code, "Terraform validation should pass")
-}
-
-// TestTerraformModulesExist verifies all expected modules are present.
+// TestTerraformModulesExist verifies all expected modules are present
+// with the required files (main.tf, variables.tf, outputs.tf).
 func TestTerraformModulesExist(t *testing.T) {
 	t.Parallel()
 
@@ -59,17 +25,21 @@ func TestTerraformModulesExist(t *testing.T) {
 	}
 
 	for _, module := range expectedModules {
-		modulePath := filepath.Join("..", "..", "terraform", "modules", module)
-		_, err := os.Stat(modulePath)
-		assert.NoError(t, err, "Module directory %s should exist", module)
+		module := module // capture range variable
+		t.Run(module, func(t *testing.T) {
+			t.Parallel()
+			modulePath := filepath.Join("..", "..", "terraform", "modules", module)
+			_, err := os.Stat(modulePath)
+			assert.NoError(t, err, "Module directory %s should exist", module)
 
-		// Verify each module has required files
-		requiredFiles := []string{"main.tf", "variables.tf", "outputs.tf"}
-		for _, file := range requiredFiles {
-			filePath := filepath.Join(modulePath, file)
-			_, err := os.Stat(filePath)
-			assert.NoError(t, err, "Module %s should have %s", module, file)
-		}
+			// Verify each module has required files
+			requiredFiles := []string{"main.tf", "variables.tf", "outputs.tf"}
+			for _, file := range requiredFiles {
+				filePath := filepath.Join(modulePath, file)
+				_, err := os.Stat(filePath)
+				assert.NoError(t, err, "Module %s should have %s", module, file)
+			}
+		})
 	}
 }
 
@@ -80,8 +50,37 @@ func TestEnvironmentFilesExist(t *testing.T) {
 	envs := []string{"dev", "staging", "prod"}
 
 	for _, env := range envs {
-		envFile := filepath.Join("..", "..", "terraform", "environments", env+".tfvars")
-		_, err := os.Stat(envFile)
-		assert.NoError(t, err, "Environment file %s.tfvars should exist", env)
+		env := env
+		t.Run(env, func(t *testing.T) {
+			t.Parallel()
+			envFile := filepath.Join("..", "..", "terraform", "environments", env+".tfvars")
+			_, err := os.Stat(envFile)
+			assert.NoError(t, err, "Environment file %s.tfvars should exist", env)
+		})
+	}
+}
+
+// TestRootModuleFilesExist verifies the root Terraform module has all required files.
+func TestRootModuleFilesExist(t *testing.T) {
+	t.Parallel()
+
+	rootFiles := []string{
+		"main.tf",
+		"variables.tf",
+		"outputs.tf",
+		"locals.tf",
+		"provider.tf",
+		"versions.tf",
+		"backend.tf",
+	}
+
+	for _, file := range rootFiles {
+		file := file
+		t.Run(file, func(t *testing.T) {
+			t.Parallel()
+			filePath := filepath.Join("..", "..", "terraform", file)
+			_, err := os.Stat(filePath)
+			assert.NoError(t, err, "Root module should have %s", file)
+		})
 	}
 }

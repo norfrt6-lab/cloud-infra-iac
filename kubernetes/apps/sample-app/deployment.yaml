@@ -28,7 +28,7 @@ spec:
       terminationGracePeriodSeconds: 30
       containers:
         - name: sample-app
-          image: ACCOUNT_ID.dkr.ecr.us-east-1.amazonaws.com/cloud-infra-iac/sample-app:latest
+          image: ACCOUNT_ID.dkr.ecr.us-east-1.amazonaws.com/cloud-infra-iac/sample-app:v1.0.0
           ports:
             - containerPort: 3000
               protocol: TCP
