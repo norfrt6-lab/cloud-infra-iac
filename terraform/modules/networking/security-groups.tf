@@ -49,14 +49,6 @@ resource "aws_security_group" "eks_cluster" {
   description = "Security group for EKS cluster control plane"
   vpc_id      = aws_vpc.main.id
 
-  ingress {
-    description     = "HTTPS from worker nodes"
-    from_port       = 443
-    to_port         = 443
-    protocol        = "tcp"
-    security_groups = [aws_security_group.eks_nodes.id]
-  }
-
   egress {
     description = "All outbound"
     from_port   = 0
@@ -72,6 +64,17 @@ resource "aws_security_group" "eks_cluster" {
   lifecycle {
     create_before_destroy = true
   }
+}
+
+# Separate rule to avoid cycle between eks_cluster <-> eks_nodes
+resource "aws_security_group_rule" "eks_cluster_ingress_from_nodes" {
+  type                     = "ingress"
+  description              = "HTTPS from worker nodes"
+  from_port                = 443
+  to_port                  = 443
+  protocol                 = "tcp"
+  security_group_id        = aws_security_group.eks_cluster.id
+  source_security_group_id = aws_security_group.eks_nodes.id
 }
 
 # -----------------------------------------------------------------------------
@@ -101,24 +104,6 @@ resource "aws_security_group" "eks_nodes" {
     security_groups = [aws_security_group.alb.id]
   }
 
-  # EKS control plane to nodes
-  ingress {
-    description     = "EKS control plane to nodes"
-    from_port       = 1025
-    to_port         = 65535
-    protocol        = "tcp"
-    security_groups = [aws_security_group.eks_cluster.id]
-  }
-
-  # EKS control plane to nodes (kubelet)
-  ingress {
-    description     = "EKS control plane to kubelet"
-    from_port       = 10250
-    to_port         = 10250
-    protocol        = "tcp"
-    security_groups = [aws_security_group.eks_cluster.id]
-  }
-
   egress {
     description = "All outbound"
     from_port   = 0
@@ -134,6 +119,27 @@ resource "aws_security_group" "eks_nodes" {
   lifecycle {
     create_before_destroy = true
   }
+}
+
+# Separate rules to avoid cycle between eks_cluster <-> eks_nodes
+resource "aws_security_group_rule" "eks_nodes_ingress_from_control_plane" {
+  type                     = "ingress"
+  description              = "EKS control plane to nodes"
+  from_port                = 1025
+  to_port                  = 65535
+  protocol                 = "tcp"
+  security_group_id        = aws_security_group.eks_nodes.id
+  source_security_group_id = aws_security_group.eks_cluster.id
+}
+
+resource "aws_security_group_rule" "eks_nodes_ingress_kubelet" {
+  type                     = "ingress"
+  description              = "EKS control plane to kubelet"
+  from_port                = 10250
+  to_port                  = 10250
+  protocol                 = "tcp"
+  security_group_id        = aws_security_group.eks_nodes.id
+  source_security_group_id = aws_security_group.eks_cluster.id
 }
 
 # -----------------------------------------------------------------------------

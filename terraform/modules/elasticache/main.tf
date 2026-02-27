@@ -49,7 +49,6 @@ resource "aws_elasticache_cluster" "main" {
   maintenance_window       = "mon:06:00-mon:07:00"
 
   transit_encryption_enabled = true
-  at_rest_encryption_enabled = true
 
   auto_minor_version_upgrade = true
 
