@@ -1,4 +1,4 @@
-.PHONY: help init plan apply destroy fmt validate lint docker-build docker-run helm-lint helm-template argocd-bootstrap port-forward clean
+.PHONY: help init plan apply destroy fmt validate lint test test-terratest test-policy docker-build docker-run helm-lint helm-template argocd-bootstrap port-forward clean
 
 ENV ?= dev
 
@@ -26,6 +26,17 @@ validate: ## Validate Terraform configuration
 
 lint: ## Run tfsec security scan
 	tfsec terraform/
+
+# Testing
+test: test-terratest test-policy ## Run all tests
+
+test-terratest: ## Run Terratest plan-based tests
+	cd tests/terratest && go test -v -timeout 30m -count=1 ./...
+
+test-policy: ## Run OPA/Conftest policy checks
+	conftest test kubernetes/**/*.yaml --policy tests/opa/policy/kubernetes/ --all-namespaces
+	@echo "---"
+	@echo "Kubernetes policy checks passed"
 
 # Docker
 docker-build: ## Build sample app Docker image

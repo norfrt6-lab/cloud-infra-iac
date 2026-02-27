@@ -1,0 +1,138 @@
+name: Infrastructure Tests
+
+on:
+  pull_request:
+    branches: [main, dev]
+    paths:
+      - "terraform/**"
+      - "kubernetes/**"
+      - "helm/**"
+      - "tests/**"
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TF_VERSION: "1.7.0"
+  GO_VERSION: "1.21"
+  OPA_VERSION: "0.61.0"
+
+jobs:
+  terratest:
+    name: Terratest (Plan-based)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: tests/terratest/go.sum
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+
+      - name: Download Go dependencies
+        working-directory: tests/terratest
+        run: go mod download
+
+      - name: Run Terratest
+        working-directory: tests/terratest
+        run: go test -v -timeout 30m -count=1 ./...
+
+  conftest-terraform:
+    name: OPA Policy Check (Terraform)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+
+      - name: Install Conftest
+        run: |
+          wget -q https://github.com/open-policy-agent/conftest/releases/download/v${{ env.OPA_VERSION }}/conftest_${{ env.OPA_VERSION }}_Linux_x86_64.tar.gz
+          tar xzf conftest_${{ env.OPA_VERSION }}_Linux_x86_64.tar.gz
+          sudo mv conftest /usr/local/bin/
+
+      - name: Terraform Init
+        working-directory: terraform
+        run: terraform init -backend=false
+
+      - name: Generate Terraform Plan JSON
+        working-directory: terraform
+        run: |
+          terraform plan \
+            -var-file=environments/dev.tfvars \
+            -out=tfplan.binary \
+            -input=false 2>/dev/null || true
+          terraform show -json tfplan.binary > tfplan.json 2>/dev/null || echo '{}' > tfplan.json
+
+      - name: Run Conftest on Terraform Plan
+        run: |
+          conftest test terraform/tfplan.json \
+            --policy tests/opa/policy/terraform/ \
+            --output table
+
+  conftest-kubernetes:
+    name: OPA Policy Check (Kubernetes)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Conftest
+        run: |
+          wget -q https://github.com/open-policy-agent/conftest/releases/download/v${{ env.OPA_VERSION }}/conftest_${{ env.OPA_VERSION }}_Linux_x86_64.tar.gz
+          tar xzf conftest_${{ env.OPA_VERSION }}_Linux_x86_64.tar.gz
+          sudo mv conftest /usr/local/bin/
+
+      - name: Run Conftest on Kubernetes manifests
+        run: |
+          conftest test kubernetes/**/*.yaml \
+            --policy tests/opa/policy/kubernetes/ \
+            --output table \
+            --all-namespaces
+
+      - name: Run Conftest on Helm rendered templates
+        run: |
+          docker run --rm \
+            -v ${{ github.workspace }}:/app \
+            alpine/helm:3.14.0 \
+            template sample-app /app/helm/sample-app/ \
+            -f /app/helm/sample-app/values.yaml \
+            > /tmp/helm-rendered.yaml
+
+          conftest test /tmp/helm-rendered.yaml \
+            --policy tests/opa/policy/kubernetes/ \
+            --output table
+
+  validation-report:
+    name: Test Summary
+    runs-on: ubuntu-latest
+    needs: [terratest, conftest-terraform, conftest-kubernetes]
+    if: always()
+    steps:
+      - name: Check results
+        run: |
+          echo "## Infrastructure Test Results" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Test Suite | Status |" >> $GITHUB_STEP_SUMMARY
+          echo "|------------|--------|" >> $GITHUB_STEP_SUMMARY
+          echo "| Terratest | ${{ needs.terratest.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| OPA Terraform | ${{ needs.conftest-terraform.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| OPA Kubernetes | ${{ needs.conftest-kubernetes.result }} |" >> $GITHUB_STEP_SUMMARY

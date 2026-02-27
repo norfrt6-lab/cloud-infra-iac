@@ -48,3 +48,8 @@ kubeconfig
 *.pem
 *.key
 secrets/
+
+# Test artifacts
+tests/terratest/*.tfplan
+tfplan.binary
+tfplan.json
