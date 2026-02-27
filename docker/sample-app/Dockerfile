@@ -3,7 +3,7 @@ FROM node:20-alpine AS builder
 
 WORKDIR /app
 
-COPY src/package.json src/tsconfig.json ./
+COPY src/package.json src/package-lock.json src/tsconfig.json ./
 RUN npm ci
 
 COPY src/ ./src/
@@ -17,7 +17,7 @@ RUN addgroup -g 1001 appgroup && \
 
 WORKDIR /app
 
-COPY --from=builder /app/package.json ./
+COPY --from=builder /app/package.json /app/package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 
 COPY --from=builder /app/dist ./dist
