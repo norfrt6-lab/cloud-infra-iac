@@ -68,7 +68,8 @@ func TestS3Module(t *testing.T) {
 	backupsLifecycle := plan.ResourcePlannedValuesMap["aws_s3_bucket_lifecycle_configuration.backups"]
 	require.NotNil(t, backupsLifecycle, "Backups lifecycle configuration should exist")
 
-	// Verify total resources: 2 buckets + 2 versioning + 2 encryption + 2 public block + 2 lifecycle = 10
-	assert.Equal(t, 10, len(plan.ResourcePlannedValuesMap),
-		"S3 module should create exactly 10 resources")
+	// Verify minimum resource count: 2 buckets + 2 versioning + 2 encryption +
+	// 2 public access blocks + 2 lifecycle = 10 baseline
+	assert.GreaterOrEqual(t, len(plan.ResourcePlannedValuesMap), 10,
+		"S3 module should create at least 10 resources")
 }

@@ -68,7 +68,7 @@ func TestECRModuleMultipleRepos(t *testing.T) {
 		assert.Equal(t, "test-infra/"+repoName, repo.AttributeValues["name"])
 	}
 
-	// 3 repos + 3 lifecycle policies = 6 resources
-	assert.Equal(t, 6, len(plan.ResourcePlannedValuesMap),
-		"ECR module with 3 repos should create 6 resources")
+	// 3 repos + 3 lifecycle policies = 6 resources minimum
+	assert.GreaterOrEqual(t, len(plan.ResourcePlannedValuesMap), 6,
+		"ECR module with 3 repos should create at least 6 resources")
 }

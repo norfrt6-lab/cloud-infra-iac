@@ -38,8 +38,11 @@ func TestEKSModule(t *testing.T) {
 	// Verify all log types are enabled (security best practice)
 	enabledLogTypes := cluster.AttributeValues["enabled_cluster_log_types"].([]interface{})
 	expectedLogs := []string{"api", "audit", "authenticator", "controllerManager", "scheduler"}
-	assert.Equal(t, len(expectedLogs), len(enabledLogTypes),
-		"All 5 EKS log types should be enabled")
+	assert.Len(t, enabledLogTypes, len(expectedLogs), "All 5 EKS log types should be enabled")
+	for _, expected := range expectedLogs {
+		assert.Contains(t, enabledLogTypes, expected,
+			"EKS cluster should have %s logging enabled", expected)
+	}
 
 	// Verify managed node group
 	nodeGroup := plan.ResourcePlannedValuesMap["aws_eks_node_group.general"]
@@ -56,24 +59,23 @@ func TestEKSModule(t *testing.T) {
 	oidc := plan.ResourcePlannedValuesMap["aws_iam_openid_connect_provider.eks"]
 	require.NotNil(t, oidc, "OIDC provider should exist for IRSA")
 
-	// Verify IAM roles exist
-	clusterRole := plan.ResourcePlannedValuesMap["aws_iam_role.eks_cluster"]
+	// Verify IAM roles exist (resource names from iam.tf)
+	clusterRole := plan.ResourcePlannedValuesMap["aws_iam_role.cluster"]
 	require.NotNil(t, clusterRole, "EKS cluster IAM role should exist")
 
-	nodeRole := plan.ResourcePlannedValuesMap["aws_iam_role.eks_nodes"]
+	nodeRole := plan.ResourcePlannedValuesMap["aws_iam_role.node"]
 	require.NotNil(t, nodeRole, "EKS node IAM role should exist")
 
-	// Verify EKS addons
-	addons := []string{"coredns", "kube-proxy", "vpc-cni", "aws-ebs-csi-driver"}
-	for _, addon := range addons {
-		key := "aws_eks_addon." + addon
-		// Addon names use hyphens in Terraform but we need to check the actual resource name
-		resource := plan.ResourcePlannedValuesMap[key]
-		if resource == nil {
-			// Try with underscore variant
-			key = "aws_eks_addon." + addon
-		}
-		// At minimum verify the addon count is reasonable
+	// Verify EKS addons (resource names from addons.tf use underscores)
+	addonResources := map[string]string{
+		"coredns":        "aws_eks_addon.coredns",
+		"kube-proxy":     "aws_eks_addon.kube_proxy",
+		"vpc-cni":        "aws_eks_addon.vpc_cni",
+		"ebs-csi-driver": "aws_eks_addon.ebs_csi_driver",
+	}
+	for addonName, resourceKey := range addonResources {
+		resource := plan.ResourcePlannedValuesMap[resourceKey]
+		require.NotNil(t, resource, "EKS addon %s (%s) should exist in plan", addonName, resourceKey)
 	}
 
 	// Verify minimum resource count: cluster + node group + 2 IAM roles +
