@@ -20,6 +20,20 @@ rules:
     resources: ["horizontalpodautoscalers"]
     verbs: ["get", "list", "watch"]
 ---
+# Bind developer-readonly to developers group
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: developer-readonly-binding
+subjects:
+  - kind: Group
+    name: developers
+    apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: ClusterRole
+  name: developer-readonly
+  apiGroup: rbac.authorization.k8s.io
+---
 # Deployment role for CI/CD (app namespace only)
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
