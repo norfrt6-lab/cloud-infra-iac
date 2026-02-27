@@ -1,0 +1,57 @@
+name: Docker Build & Push
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  AWS_REGION: "us-east-1"
+
+jobs:
+  build:
+    name: Build, Scan & Push
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Extract version from tag
+        id: version
+        run: echo "VERSION=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
+
+      - name: Build Docker image
+        run: |
+          docker build \
+            -t ${{ steps.login-ecr.outputs.registry }}/cloud-infra-iac/sample-app:${{ steps.version.outputs.VERSION }} \
+            -t ${{ steps.login-ecr.outputs.registry }}/cloud-infra-iac/sample-app:latest \
+            docker/sample-app/
+
+      - name: Run Trivy vulnerability scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: "${{ steps.login-ecr.outputs.registry }}/cloud-infra-iac/sample-app:${{ steps.version.outputs.VERSION }}"
+          format: "table"
+          exit-code: "1"
+          ignore-unfixed: true
+          vuln-type: "os,library"
+          severity: "CRITICAL,HIGH"
+
+      - name: Push to ECR
+        run: |
+          docker push ${{ steps.login-ecr.outputs.registry }}/cloud-infra-iac/sample-app:${{ steps.version.outputs.VERSION }}
+          docker push ${{ steps.login-ecr.outputs.registry }}/cloud-infra-iac/sample-app:latest
