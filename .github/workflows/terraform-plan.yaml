@@ -70,11 +70,13 @@ jobs:
           soft_fail: true
 
       - name: Infracost
+        if: steps.plan.outcome == 'success'
         uses: infracost/actions/setup@v3
         with:
           api-key: ${{ secrets.INFRACOST_API_KEY }}
 
       - name: Infracost Breakdown
+        if: steps.plan.outcome == 'success'
         working-directory: terraform
         run: |
           infracost breakdown \
@@ -84,6 +86,7 @@ jobs:
             --out-file=/tmp/infracost.json
 
       - name: Post Infracost Comment
+        if: steps.plan.outcome == 'success'
         uses: infracost/actions/comment@v3
         with:
           path: /tmp/infracost.json
